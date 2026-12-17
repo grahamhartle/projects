@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Common measure — metric ⇄ imperial converter</title>
+<meta name="description" content="Convert length, weight, volume, area and temperature between metric and US customary units, with fractional inch readings.">
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Familjen+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --paper: #e9eae3;
+    --ink: #121511;
+    --mute: #575c52;
+    --rule: #bfc2b7;
+    --metric: #1d3aae;
+    --imperial: #a5381f;
+    --font: "Familjen Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --gutter: clamp(1.15rem, 4vw, 3.5rem);
+    --page: 1440px;
+    --ruler-h: 60px;
+  }
+
+  html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.55;
+    font-synthesis-weight: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, p { margin: 0; }
+  button { font: inherit; color: inherit; }
+  ::selection { background: rgba(29, 58, 174, 0.14); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .pad {
+    width: 100%;
+    max-width: var(--page);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  /* ---------- masthead ---------- */
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.6rem 1.5rem;
+    flex-wrap: wrap;
+    padding-top: clamp(1.5rem, 4vh, 2.6rem);
+    padding-bottom: 1rem;
+  }
+  .wordmark {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+  }
+  .scope {
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--mute);
+  }
+
+  /* ---------- the dual-scale rule ---------- */
+
+  .ruler-band {
+    max-width: var(--page);
+    margin-inline: auto;
+    padding-inline: clamp(0.75rem, 2vw, 1.25rem);
+  }
+  #ruler {
+    display: block;
+    width: 100%;
+    height: var(--ruler-h);
+    overflow: visible;
+    opacity: 0;
+    animation: ruler-in 0.55s ease-out 0.08s forwards;
+  }
+  @keyframes ruler-in { to { opacity: 1; } }
+
+  .ruler-line { stroke: var(--ink); stroke-opacity: 0.32; stroke-width: 1; }
+  .ruler-tick { stroke-width: 1; }
+  .ruler-tick.major { stroke-width: 1.35; }
+  .ruler-tick--metric { stroke: var(--metric); }
+  .ruler-tick--imperial { stroke: var(--imperial); }
+  .ruler-text {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.01em;
+  }
+  .ruler-text--metric { fill: var(--metric); }
+  .ruler-text--imperial { fill: var(--imperial); }
+
+  /* ---------- category switch ---------- */
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.35rem 2rem;
+    flex-wrap: wrap;
+    margin-top: clamp(1.2rem, 3.5vh, 2rem);
+    border-bottom: 1px solid var(--rule);
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 clamp(0.9rem, 2.6vw, 1.9rem);
+  }
+  .tab {
+    appearance: none;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin: 0 0 -1px;
+    padding: 0.5rem 0 0.55rem;
+    font-size: 1rem;
+    line-height: 1.2;
+    color: var(--mute);
+    cursor: pointer;
+    transition: color 0.12s ease;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .hint {
+    padding-bottom: 0.45rem;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--mute);
+  }
+
+  /* ---------- the equation ---------- */
+
+  .equation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+    padding-top: clamp(1.5rem, 4vh, 2.6rem);
+    padding-bottom: clamp(1rem, 3vh, 1.8rem);
+  }
+  .side { min-width: 0; display: flex; flex-direction: column; }
+  .side--metric {
+    padding-right: clamp(2rem, 4.5vw, 3.5rem);
+    text-align: right;
+  }
+  .side--imperial {
+    padding-left: clamp(2rem, 4.5vw, 3.5rem);
+    text-align: left;
+  }
+  .side-label {
+    margin-bottom: 0.55rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    color: var(--mute);
+  }
+
+  .figure {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0 0 0.12em;
+    border: 0;
+    border-bottom: 2px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--metric);
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: clamp(2.9rem, 7.4vw, 6.2rem);
+    line-height: 1.04;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums lining-nums;
+    text-align: right;
+  }
+  .side--imperial .figure { color: var(--imperial); text-align: left; }
+  .figure:focus { outline: none; border-bottom-color: currentColor; }
+  .figure:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
+  .figure::placeholder { color: var(--rule); opacity: 1; }
+
+  .units {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.85rem;
+  }
+  .side--metric .units { justify-content: flex-end; }
+  .unit {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 0;
+    margin: 0;
+    padding: 0.45rem 0.55rem;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    line-height: 1;
+    color: var(--mute);
+    cursor: pointer;
+    transition: color 0.12s ease, border-color 0.12s ease;
+  }
+  .unit:hover { color: var(--ink); border-color: var(--rule); }
+  .unit[aria-pressed="true"] { color: var(--metric); border-color: currentColor; }
+  .side--imperial .unit[aria-pressed="true"] { color: var(--imperial); }
+
+  .readout {
+    margin-top: 0.7rem;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--mute);
+  }
+  .readout[hidden] { display: none; }
+
+  .seam { position: relative; background: var(--rule); }
+  .seam-mark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2.15rem;
+    height: 2.15rem;
+    padding-bottom: 2px;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  /* ---------- reference ---------- */
+
+  .reference { margin-top: clamp(2.2rem, 5vh, 3.5rem); }
+  .reference h2 {
+    margin-bottom: 0.65rem;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .table {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1.5rem, 5vw, 4.5rem);
+    border-bottom: 1px solid var(--rule);
+  }
+  .conv {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+  .conv .to { color: var(--metric); }
+  .conv .to--imperial { color: var(--imperial); }
+
+  .note {
+    max-width: 62ch;
+    margin-top: 0.9rem;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--mute);
+  }
+
+  /* ---------- footer ---------- */
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    flex-wrap: wrap;
+    margin-top: clamp(2.5rem, 8vh, 5rem);
+    padding-top: 1rem;
+    padding-bottom: 2.2rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--mute);
+  }
+
+  @media (max-width: 720px) {
+    .wordmark { font-size: 1.05rem; }
+    .toolbar {
+      border-bottom: 0;
+      margin-top: 1.1rem;
+    }
+    .tabs {
+      flex: 1 1 100%;
+      border-bottom: 1px solid var(--rule);
+    }
+    .hint { flex: 1 1 100%; padding: 0.55rem 0 0; }
+
+    .equation { grid-template-columns: minmax(0, 1fr); }
+    .side--metric, .side--imperial {
+      padding: 0;
+      text-align: left;
+    }
+    .side--metric .units { justify-content: flex-start; }
+    .side--metric .figure { text-align: left; }
+    .figure { font-size: clamp(2.8rem, 15vw, 4.4rem); }
+    .seam {
+      width: auto;
+      height: 1px;
+      margin: 1.5rem 0;
+    }
+    .table { grid-template-columns: minmax(0, 1fr); }
+    .readout { max-width: 30ch; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #ruler { animation: none; opacity: 1; }
+    * { transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="masthead pad">
+    <h1 class="wordmark">Common measure</h1>
+    <p class="scope">Metric and US customary units</p>
+  </header>
+
+  <div class="ruler-band">
+    <svg id="ruler" aria-hidden="true" focusable="false" shape-rendering="crispEdges"></svg>
+  </div>
+
+  <main class="pad">
+    <div class="toolbar">
+      <div class="tabs" role="group" aria-label="Measurement type" id="tabs"></div>
+      <p class="hint">Type a value on either side; the other follows.</p>
+    </div>
+
+    <section class="equation" aria-label="Unit converter">
+      <div class="side side--metric">
+        <p class="side-label" id="metricSideLabel">Metric</p>
+        <label class="sr-only" for="metricValue">Value in metres</label>
+        <input class="figure" id="metricValue" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="—">
+        <div class="units" id="metricUnits" role="group" aria-label="Metric units"></div>
+      </div>
+
+      <div class="seam" aria-hidden="true"><span class="seam-mark" id="seamMark">=</span></div>
+
+      <div class="side side--imperial">
+        <p class="side-label" id="imperialSideLabel">US customary</p>
+        <label class="sr-only" for="imperialValue">Value in feet</label>
+        <input class="figure" id="imperialValue" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="—">
+        <div class="units" id="imperialUnits" role="group" aria-label="US customary units"></div>
+        <p class="readout" id="readout" hidden></p>
+      </div>
+    </section>
+
+    <section class="reference" aria-labelledby="refTitle">
+      <h2 id="refTitle">Common length conversions</h2>
+      <div class="table" id="refTable"></div>
+      <p class="note" id="refNote"></p>
+    </section>
+
+    <p class="sr-only" role="status" aria-live="polite" id="status"></p>
+  </main>
+
+  <footer class="footer pad">
+    <p>The two systems meet exactly at 1 in = 25.4 mm.</p>
+    <p>Values rounded for display.</p>
+  </footer>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- data ---------- */
+
+  const CATEGORIES = {
+    length: {
+      label: "length",
+      defaultMetric: "m",
+      defaultImperial: "ft",
+      defaultBase: 1.75,
+      metric: [
+        { u: "mm", label: "millimetres", k: 0.001 },
+        { u: "cm", label: "centimetres", k: 0.01 },
+        { u: "m",  label: "metres", k: 1 },
+        { u: "km", label: "kilometres", k: 1000 }
+      ],
+      imperial: [
+        { u: "in", label: "inches", k: 0.0254 },
+        { u: "ft", label: "feet", k: 0.3048 },
+        { u: "yd", label: "yards", k: 0.9144 },
+        { u: "mi", label: "miles", k: 1609.344 }
+      ],
+      note: "Inch fractions are rounded to the nearest 1/16 in.",
+      ref: [
+        ["1 in", "2.54 cm", "metric"],
+        ["1 ft", "30.48 cm", "metric"],
+        ["1 m", "3.281 ft", "imperial"],
+        ["1 mi", "1.609 km", "metric"],
+        ["1 cm", "0.3937 in", "imperial"],
+        ["1 km", "0.6214 mi", "imperial"]
+      ]
+    },
+    weight: {
+      label: "weight",
+      defaultMetric: "kg",
+      defaultImperial: "lb",
+      defaultBase: 70,
+      metric: [
+        { u: "mg", label: "milligrams", k: 0.000001 },
+        { u: "g",  label: "grams", k: 0.001 },
+        { u: "kg", label: "kilograms", k: 1 },
+        { u: "t",  label: "tonnes", k: 1000 }
+      ],
+      imperial: [
+        { u: "oz",  label: "ounces", k: 0.028349523125 },
+        { u: "lb",  label: "pounds", k: 0.45359237 },
+        { u: "st",  label: "stone", k: 6.35029318 },
+        { u: "ton", label: "short tons", k: 907.18474 }
+      ],
+      note: "US avoirdupois weights. 1 lb = 16 oz = 0.45359237 kg.",
+      ref: [
+        ["1 oz", "28.35 g", "metric"],
+        ["1 lb", "453.6 g", "metric"],
+        ["1 st", "6.35 kg", "metric"],
+        ["1 short ton", "907.2 kg", "metric"],
+        ["1 g", "0.03527 oz", "imperial"],
+        ["1 kg", "2.205 lb", "imperial"]
+      ]
+    },
+    volume: {
+      label: "volume",
+      defaultMetric: "l",
+      defaultImperial: "gal",
+      defaultBase: 3.785411784,
+      metric: [
+        { u: "ml", label: "millilitres", k: 0.001 },
+        { u: "l",  label: "litres", k: 1 },
+        { u: "m³", label: "cubic metres", k: 1000 }
+      ],
+      imperial: [
+        { u: "fl oz", label: "US fluid ounces", k: 0.0295735295625 },
+        { u: "cup",  label: "US cups", k: 0.2365882365 },
+        { u: "pt",   label: "US pints", k: 0.473176473 },
+        { u: "gal",  label: "US gallons", k: 3.785411784 }
+      ],
+      note: "US liquid measure. A US gallon is 3.785 L; a UK imperial gallon is 4.546 L.",
+      ref: [
+        ["1 fl oz", "29.57 ml", "metric"],
+        ["1 cup", "236.6 ml", "metric"],
+        ["1 pt", "473.2 ml", "metric"],
+        ["1 gal", "3.785 l", "metric"],
+        ["1 l", "33.81 fl oz", "imperial"],
+        ["1 l", "0.2642 gal", "imperial"]
+      ]
+    },
+    area: {
+      label: "area",
+      defaultMetric: "m²",
+      defaultImperial: "ft²",
+      defaultBase: 100,
+      metric: [
+        { u: "cm²", label: "square centimetres", k: 0.0001 },
+        { u: "m²",  label: "square metres", k: 1 },
+        { u: "ha",  label: "hectares", k: 10000 },
+        { u: "km²", label: "square kilometres", k: 1000000 }
+      ],
+      imperial: [
+        { u: "in²",  label: "square inches", k: 0.00064516 },
+        { u: "ft²",  label: "square feet", k: 0.09290304 },
+        { u: "yd²",  label: "square yards", k: 0.83612736 },
+        { u: "acre", label: "acres", k: 4046.8564224 }
+      ],
+      note: "1 acre = 43,560 sq ft; 1 hectare = 10,000 m².",
+      ref: [
+        ["1 in²", "6.452 cm²", "metric"],
+        ["1 ft²", "0.0929 m²", "metric"],
+        ["1 acre", "4,046.9 m²", "metric"],
+        ["1 ha", "10,000 m²", "metric"],
+        ["1 m²", "10.76 ft²", "imperial"],
+        ["1 acre", "43,560 ft²", "imperial"]
+      ]
+    },
+    temperature: {
+      label: "temperature",
+      defaultMetric: "°C",
+      defaultImperial: "°F",
+      defaultBase: 20,
+      metric: [
+        { u: "°C", label: "degrees Celsius", to: v => v, from: v => v },
+        { u: "K",  label: "kelvin", to: v => v - 273.15, from: v => v + 273.15 }
+      ],
+      imperial: [
+        { u: "°F", label: "degrees Fahrenheit", to: v => (v - 32) * 5 / 9, from: v => v * 9 / 5 + 32 }
+      ],
+      note: "The two scales meet at −40 °C = −40 °F.",
+      ref: [
+        ["0 °C", "32 °F", "imperial"],
+        ["20 °C", "68 °F", "imperial"],
+        ["37 °C", "98.6 °F", "imperial"],
+        ["100 °C", "212 °F", "imperial"],
+        ["−40 °C", "−40 °F", "imperial"],
+        ["1 K rise", "1.8 °F rise", "imperial"]
+      ]
+    }
+  };
+
+  const state = {
+    cat: "length",
+    units: { metric: "m", imperial: "ft" },
+    base: 1.75,
+    source: null,
+    raw: null
+  };
+
+  const el = {
+    tabs: document.getElementById("tabs"),
+    metricInput: document.getElementById("metricValue"),
+    imperialInput: document.getElementById("imperialValue"),
+    metricUnits: document.getElementById("metricUnits"),
+    imperialUnits: document.getElementById("imperialUnits"),
+    readout: document.getElementById("readout"),
+    refTitle: document.getElementById("refTitle"),
+    refTable: document.getElementById("refTable"),
+    refNote: document.getElementById("refNote"),
+    status: document.getElementById("status"),
+    ruler: document.getElementById("ruler"),
+    seam: document.querySelector(".seam"),
+    seamMark: document.getElementById("seamMark")
+  };
+
+  const inputs = { metric: el.metricInput, imperial: el.imperialInput };
+  const unitHosts = { metric: el.metricUnits, imperial: el.imperialUnits };
+
+  /* ---------- number handling ---------- */
+
+  const fmt = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 });
+
+  function formatNumber(n) {
+    if (!Number.isFinite(n)) return "";
+    if (Object.is(n, -0)) n = 0;
+    const abs = Math.abs(n);
+    if (abs !== 0 && (abs >= 1e12 || abs < 1e-6)) {
+      return n.toExponential(3).replace("e+", "e");
+    }
+    return fmt.format(n);
+  }
+
+  function parseNumber(raw) {
+    if (raw === null || raw === undefined) return null;
+    let s = String(raw).trim().replace(/−/g, "-").replace(/,/g, "").replace(/\s+/g, " ");
+    if (!s) return null;
+    let sign = 1;
+    if (s[0] === "-") { sign = -1; s = s.slice(1).trim(); }
+    const fraction = s.match(/^(?:(\d+(?:\.\d+)?) )?(\d+)\/(\d+)$/);
+    if (fraction) {
+      const den = Number(fraction[3]);
+      if (!den) return null;
+      const whole = fraction[1] ? Number(fraction[1]) : 0;
+      return sign * (whole + Number(fraction[2]) / den);
+    }
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) return null;
+    return sign * Number(s);
+  }
+
+  function toBase(value, unit) {
+    return unit.to ? unit.to(value) : value * unit.k;
+  }
+  function fromBase(value, unit) {
+    return unit.from ? unit.from(value) : value / unit.k;
+  }
+  function unitFor(side) {
+    const list = CATEGORIES[state.cat][side];
+    return list.find(u => u.u === state.units[side]) || list[0];
+  }
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+
+  /* A tape-measure reading to the nearest 1/16 in. */
+  function tapeReading(metres) {
+    const totalIn = metres / 0.0254;
+    if (!Number.isFinite(totalIn) || Math.abs(totalIn) > 12000) return null;
+    const sign = totalIn < 0 ? "−" : "";
+    const sixteenths = Math.round(Math.abs(totalIn) * 16);
+    if (sixteenths === 0) {
+      return Math.abs(totalIn) > 0 ? "less than 1/16 in" : "0 in";
+    }
+    const feet = Math.floor(sixteenths / 192);
+    const rest = sixteenths - feet * 192;
+    const inches = Math.floor(rest / 16);
+    const frac = rest % 16;
+    let fracText = "";
+    if (frac) {
+      const d = gcd(frac, 16);
+      fracText = ` ${frac / d}/${16 / d}`;
+    }
+    const inchText = `${inches}${fracText} in`;
+    return feet > 0 ? `${sign}${feet} ft ${inchText}` : `${sign}${inchText}`;
+  }
+
+  /* ---------- markup builders ---------- */
+
+  function buildTabs() {
+    el.tabs.replaceChildren();
+    for (const [key, cat] of Object.entries(CATEGORIES)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tab";
+      b.dataset.cat = key;
+      b.textContent = key[0].toUpperCase() + key.slice(1);
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => setCategory(key));
+      el.tabs.append(b);
+    }
+  }
+
+  function buildUnits() {
+    const cat = CATEGORIES[state.cat];
+    for (const side of ["metric", "imperial"]) {
+      const host = unitHosts[side];
+      host.replaceChildren();
+      for (const unit of cat[side]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "unit";
+        b.dataset.unit = unit.u;
+        b.textContent = unit.u;
+        b.title = unit.label;
+        b.setAttribute("aria-label", `${unit.label} (${unit.u})`);
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", () => setUnit(side, unit.u));
+        host.append(b);
+      }
+    }
+  }
+
+  function syncUnits() {
+    for (const side of ["metric", "imperial"]) {
+      for (const b of unitHosts[side].children) {
+        b.setAttribute("aria-pressed", String(b.dataset.unit === state.units[side]));
+      }
+    }
+  }
+
+  function buildReference() {
+    const cat = CATEGORIES[state.cat];
+    el.refTitle.textContent = `Common ${cat.label} conversions`;
+    el.refTable.replaceChildren();
+    for (const [from, to, system] of cat.ref) {
+      const row = document.createElement("div");
+      row.className = "conv";
+      const a = document.createElement("span");
+      a.textContent = from;
+      const b = document.createElement("span");
+      b.className = "to" + (system === "imperial" ? " to--imperial" : "");
+      b.textContent = to;
+      row.append(a, b);
+      el.refTable.append(row);
+    }
+    el.refNote.textContent = cat.note;
+  }
+
+  /* ---------- rendering ---------- */
+
+  let measureContext = null;
+
+  function fitInput(input) {
+    input.style.fontSize = "";
+    if (!input.clientWidth) return;
+    if (!measureContext) measureContext = document.createElement("canvas").getContext("2d");
+    if (!measureContext) return;
+    const cs = getComputedStyle(input);
+    const size = parseFloat(cs.fontSize);
+    measureContext.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+    const text = input.value || "—";
+    const width = measureContext.measureText(text).width;
+    const available = input.clientWidth - 4;
+    if (width > available && width > 0) {
+      input.style.fontSize = `${Math.max(18, size * available / width)}px`;
+    }
+  }
+
+  function renderNumbers() {
+    for (const side of ["metric", "imperial"]) {
+      const input = inputs[side];
+      const isSource = state.source === side && state.raw !== null;
+      if (!isSource) {
+        input.value = state.base === null
+          ? ""
+          : formatNumber(fromBase(state.base, unitFor(side)));
+      }
+      fitInput(input);
+    }
+  }
+
+  function renderLabels() {
+    for (const side of ["metric", "imperial"]) {
+      inputs[side].setAttribute("aria-label", `Value in ${unitFor(side).label}`);
+    }
+  }
+
+  function renderReadout() {
+    const unit = unitFor("imperial");
+    const reading = state.cat === "length" && state.base !== null &&
+      (unit.u === "in" || unit.u === "ft") ? tapeReading(state.base) : null;
+    if (reading) {
+      el.readout.textContent = `Reads ${reading} on a tape.`;
+      el.readout.hidden = false;
+    } else {
+      el.readout.hidden = true;
+      el.readout.textContent = "";
+    }
+  }
+
+  function renderTabs() {
+    for (const b of el.tabs.children) {
+      b.setAttribute("aria-pressed", String(b.dataset.cat === state.cat));
+    }
+  }
+
+  function placeSeamMark() {
+    if (!window.matchMedia("(min-width: 721px)").matches) {
+      el.seamMark.style.top = "";
+      return;
+    }
+    const seam = el.seam.getBoundingClientRect();
+    const fig = el.metricInput.getBoundingClientRect();
+    if (!seam.height) return;
+    el.seamMark.style.top = `${fig.top - seam.top + fig.height / 2}px`;
+  }
+
+  function renderAll({ rebuild = false } = {}) {
+    renderTabs();
+    if (rebuild) buildUnits();
+    syncUnits();
+    renderLabels();
+    renderNumbers();
+    renderReadout();
+    buildReference();
+    requestAnimationFrame(placeSeamMark);
+  }
+
+  function setCategory(key) {
+    state.cat = key;
+    const cat = CATEGORIES[key];
+    state.units = { metric: cat.defaultMetric, imperial: cat.defaultImperial };
+    state.base = cat.defaultBase;
+    state.source = null;
+    state.raw = null;
+    renderAll({ rebuild: true });
+  }
+
+  function setUnit(side, unit) {
+    state.units[side] = unit;
+    state.source = null;
+    state.raw = null;
+    renderAll();
+  }
+
+  function announce() {
+    if (state.base === null) {
+      el.status.textContent = "";
+      return;
+    }
+    const side = state.source === "metric" ? "imperial" : "metric";
+    const unit = unitFor(side);
+    el.status.textContent = `${formatNumber(fromBase(state.base, unit))} ${unit.label}`;
+  }
+
+  /* ---------- input ---------- */
+
+  let announceTimer = 0;
+
+  function scheduleAnnounce() {
+    clearTimeout(announceTimer);
+    announceTimer = window.setTimeout(announce, 650);
+  }
+
+  function onInput(side) {
+    const input = inputs[side];
+    const other = side === "metric" ? "imperial" : "metric";
+    state.source = side;
+    state.raw = input.value;
+
+    const parsed = parseNumber(state.raw);
+    if (parsed === null) {
+      state.base = null;
+    } else {
+      state.base = toBase(parsed, unitFor(side));
+      inputs[other].value = formatNumber(fromBase(state.base, unitFor(other)));
+    }
+    if (state.base === null) inputs[other].value = "";
+
+    fitInput(input);
+    fitInput(inputs[other]);
+    renderReadout();
+    scheduleAnnounce();
+  }
+
+  function onBlur(side) {
+    if (state.source !== side) return;
+    if (state.raw !== null && state.raw.trim() !== "" && parseNumber(state.raw) === null) return;
+    const input = inputs[side];
+    state.source = null;
+    state.raw = null;
+    input.value = state.base === null ? "" : formatNumber(fromBase(state.base, unitFor(side)));
+    fitInput(input);
+  }
+
+  for (const side of ["metric", "imperial"]) {
+    inputs[side].addEventListener("input", () => onInput(side));
+    inputs[side].addEventListener("blur", () => onBlur(side));
+  }
+
+  /* ---------- the dual-scale rule ---------- */
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function svgNode(name, attrs) {
+    const node = document.createElementNS(SVG_NS, name);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  }
+
+  function drawRuler() {
+    const svg = el.ruler;
+    const width = Math.round(svg.parentElement.getBoundingClientRect().width);
+    if (!width) return;
+
+    const spans = [24, 20, 16, 12, 10, 8, 6];
+    const spanIn = spans.find(s => width / s >= 34) || 6;
+    const pxIn = width / spanIn;
+
+    const height = 60;
+    const baseY = 32;
+    const topLimit = 16;
+    const bottomLimit = 45;
+
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("height", String(height));
+    svg.replaceChildren();
+
+    const xAt = value => Math.round(value) + 0.5;
+
+    svg.append(svgNode("line", {
+      x1: 0, y1: baseY + 0.5, x2: width, y2: baseY + 0.5,
+      class: "ruler-line"
+    }));
+
+    /* imperial: eighths above the line */
+    const eighthCount = Math.round(spanIn * 8);
+    for (let i = 0; i <= eighthCount; i++) {
+      const mod = i % 8;
+      const len = mod === 0 ? 16 : mod === 4 ? 11 : mod === 2 || mod === 6 ? 7 : 4;
+      svg.append(svgNode("line", {
+        x1: xAt(i * pxIn / 8), y1: baseY, x2: xAt(i * pxIn / 8), y2: baseY - len,
+        class: `ruler-tick ruler-tick--imperial${mod === 0 ? " major" : ""}`
+      }));
+    }
+    for (let n = 0; n <= spanIn; n += 5) {
+      const x = n * pxIn;
+      const label = svgNode("text", {
+        x: n === 0 ? 1 : x,
+        y: 11,
+        "text-anchor": n === 0 ? "start" : (x > width - 14 ? "end" : "middle"),
+        class: "ruler-text ruler-text--imperial"
+      });
+      label.textContent = n === 0 ? "0 in" : String(n);
+      svg.append(label);
+    }
+
+    /* metric: halves of a centimetre below the line */
+    const cmCount = Math.floor(spanIn * 2.54);
+    const pxCm = pxIn / 2.54;
+    for (let i = 0; i <= cmCount * 2; i++) {
+      const isCm = i % 2 === 0;
+      const isFive = i % 10 === 0;
+      const len = isFive ? 14 : isCm ? 9 : 5;
+      svg.append(svgNode("line", {
+        x1: xAt(i * pxCm / 2), y1: baseY, x2: xAt(i * pxCm / 2), y2: baseY + len,
+        class: `ruler-tick ruler-tick--metric${isFive ? " major" : ""}`
+      }));
+    }
+    for (let i = 0; i <= cmCount * 2; i += 10) {
+      const n = i / 2;
+      const x = i * pxCm / 2;
+      const label = svgNode("text", {
+        x: n === 0 ? 1 : x,
+        y: 58,
+        "text-anchor": n === 0 ? "start" : (x > width - 14 ? "end" : "middle"),
+        class: "ruler-text ruler-text--metric"
+      });
+      label.textContent = n === 0 ? "0 cm" : String(n);
+      svg.append(label);
+    }
+  }
+
+  /* ---------- start ---------- */
+
+  buildTabs();
+  renderAll({ rebuild: true });
+
+  let resizeFrame = 0;
+  window.addEventListener("resize", () => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      drawRuler();
+      fitInput(el.metricInput);
+      fitInput(el.imperialInput);
+      placeSeamMark();
+    });
+  });
+
+  drawRuler();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      fitInput(el.metricInput);
+      fitInput(el.imperialInput);
+      placeSeamMark();
+    });
+  }
+})();
+</script>
+</body>
+</html>

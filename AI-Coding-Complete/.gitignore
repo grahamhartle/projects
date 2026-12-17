@@ -1,0 +1,5 @@
+# Secrets: never commit these
+.env
+
+# The Finder's view settings for each folder
+.DS_Store

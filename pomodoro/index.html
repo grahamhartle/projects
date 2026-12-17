@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Space+Mono:wght@400;700&display=swap');
+
+:root{
+  --ink:#1a1525;
+  --paper:#fff0f5;
+  --coral:#ff6f61;
+  --turq:#2ec4b6;
+  --lav:#9b59b6;
+  --gold:#e6b93d;
+  --mint:#a8e6cf;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+  background:linear-gradient(135deg,#fff0f5 0%,#e0f7fa 60%,#f3e5f5 100%);
+  color:var(--ink);
+  font-family:'Cormorant Garamond', Georgia, serif;
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+
+/* Large decorative serif number in background */
+.bg-num{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-65%);
+  font-family:'Cormorant Garamond', serif;font-size:18rem;font-weight:600;color:rgba(255,111,97,0.35);
+  pointer-events:none;z-index:0;line-height:1;user-select:none;
+  transition:color .5s;
+}
+
+.container{
+  position:relative;z-index:1;text-align:center;padding:3rem;
+}
+
+h1{
+  font-size:2.5rem;letter-spacing:0.08em;text-transform:uppercase;font-weight:600;color:var(--ink);
+  margin-bottom:0.25rem;
+}
+
+.subtitle{
+  font-family:'Space Mono', monospace;font-size:0.75rem;letter-spacing:0.15em;color:var(--lav);margin-bottom:4rem;
+}
+
+/* Circular progress timer */
+.timer-wrap{
+  position:relative;width:300px;height:300px;margin:0 auto 3rem;
+}
+svg{transform:rotate(-90deg);width:100%;height:100%;}
+.circle-bg{stroke:rgba(12,11,8,0.06);stroke-width:4;fill:none;}
+.circle-progress{stroke:linear-gradient(135deg,var(--coral),var(--turq));stroke-width:4;fill:none;stroke-linecap:round;transition:stroke-dashoffset 1s linear;}
+
+.time{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Space Mono', monospace;font-size:3rem;color:var(--ink);letter-spacing:-0.02em;
+}
+
+.mode-row{
+  display:flex;gap:2rem;justify-content:center;margin-bottom:2.5rem;
+}
+.mode-row button{
+  background:none;border:none;font-family:'Space Mono', monospace;font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink);cursor:pointer;padding:0.5rem 1rem;position:relative;transition:color .2s;
+}
+.mode-row button.active{color:var(--coral);}
+.mode-row button::after{
+  content:'';position:absolute;bottom:0;left:50%;width:0;height:1px;background:var(--coral);transition:all .3s;transform:translateX(-50%);
+}
+.mode-row button.active::after{width:70%;}
+
+.controls{display:flex;gap:1rem;justify-content:center;align-items:center;}
+.controls button{
+  border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-family:'Space Mono', monospace;font-size:0.7rem;letter-spacing:0.1em;padding:0.8rem 2rem;text-transform:uppercase;cursor:pointer;transition:all .2s;
+}
+.controls button:hover{background:var(--ink);color:var(--paper);}
+
+.status{
+  margin-top:3rem;font-family:'Space Mono', monospace;font-size:0.7rem;color:var(--lav);letter-spacing:0.05em;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Pomodoro</h1>
+  <p class="subtitle">FOCUS · REST · REPEAT</p>
+
+  <div class="timer-wrap">
+    <div class="bg-num">25</div>
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="46" class="circle-bg"/>
+      <circle cx="50" cy="50" r="46" class="circle-progress" id="progressCircle" stroke-dasharray="289.4" stroke-dashoffset="289.4"/>
+    </svg>
+    <div class="time" id="timeDisplay">25:00</div>
+  </div>
+
+  <div class="mode-row">
+    <button onclick="setMode('work')" id="btnWork" class="active">Work</button>
+    <button onclick="setMode('break')" id="btnBreak">Break</button>
+    <button onclick="setMode('long')" id="btnLong">Long</button>
+  </div>
+
+  <div class="controls">
+    <button onclick="toggleTimer()" id="btnToggle">Start</button>
+    <button onclick="resetTimer()">Reset</button>
+  </div>
+
+  <p class="status" id="status">Ready when you are</p>
+</div>
+
+<script>
+const modes = { work:25*60, break:5*60, long:15*60 };
+let current = 'work';
+let remaining = modes[current];
+let timer = null;
+let running = false;
+
+const progress = document.getElementById('progressCircle');
+const timeDisplay = document.getElementById('timeDisplay');
+const btnToggle = document.getElementById('btnToggle');
+const status = document.getElementById('status');
+
+function setMode(mode){
+  current = mode;
+  remaining = modes[mode];
+  running = false;
+  clearInterval(timer);
+  btnToggle.textContent = 'Start';
+  document.querySelectorAll('.mode-row button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btn'+mode.charAt(0).toUpperCase()+mode.slice(1)).classList.add('active');
+  updateDisplay();
+  status.textContent = mode==='work'?'Focus':'Rest';
+  const bg = document.querySelector('.bg-num');
+  if(mode === 'work') { bg.style.color = 'rgba(255,111,97,0.12)'; bg.textContent = '25'; }
+  else if(mode === 'break') { bg.style.color = 'rgba(46,196,182,0.12)'; bg.textContent = '05'; }
+  else { bg.style.color = 'rgba(155,89,182,0.12)'; bg.textContent = '15'; }
+}
+
+function format(t){
+  const m = Math.floor(t/60).toString().padStart(2,'0');
+  const s = (t%60).toString().padStart(2,'0');
+  return m+':'+s;
+}
+
+function updateDisplay(){
+  timeDisplay.textContent = format(remaining);
+  const total = modes[current];
+  const offset = ((total - remaining) / total) * 289.4;
+  progress.style.strokeDashoffset = 289.4 - offset;
+}
+
+function toggleTimer(){
+  if(running){
+    clearInterval(timer);
+    btnToggle.textContent = 'Resume';
+    status.textContent = 'Paused';
+  } else {
+    timer = setInterval(()=>{
+      if(remaining<=0){
+        clearInterval(timer);
+        running = false;
+        btnToggle.textContent = 'Start';
+        status.textContent = 'Done — take a breath';
+        remaining = 0;
+        updateDisplay();
+        return;
+      }
+      remaining--;
+      updateDisplay();
+    }, 1000);
+    btnToggle.textContent = 'Pause';
+    status.textContent = 'Working...';
+  }
+  running = !running;
+}
+
+function resetTimer(){
+  clearInterval(timer);
+  running = false;
+  remaining = modes[current];
+  btnToggle.textContent = 'Start';
+  status.textContent = 'Ready when you are';
+  updateDisplay();
+}
+
+updateDisplay();
+</script>
+</body>
+</html>

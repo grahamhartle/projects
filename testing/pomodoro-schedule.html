@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pomodoro</title>
+<meta name="description" content="A set timer for focused work: four sessions, timed and listed." />
+<meta name="color-scheme" content="light" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --paper: #edece5;
+    --ink: #12181b;
+    --ink-soft: #5c635b;
+    --field: #16357e;
+    --on-field: #f3f1e8;
+    --yellow: #f2c230;
+    --rule: rgba(18, 24, 27, 0.14);
+    --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  .sheet :focus-visible { outline-color: var(--field); }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: minmax(340px, 40%) minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  /* ---------- the timer field ---------- */
+  .field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: clamp(22px, 2.6vw, 38px) clamp(22px, 3.2vw, 50px) clamp(26px, 3.2vw, 46px);
+    background: var(--field);
+    color: var(--on-field);
+    container-type: inline-size;
+  }
+
+  .field-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .wordmark {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .clock {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: rgba(243, 241, 232, 0.62);
+  }
+
+  .field-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(28px, 6vh, 56px) 0;
+    min-height: 0;
+  }
+
+  body[data-phase="short"] .time,
+  body[data-phase="long"] .time { color: var(--yellow); }
+
+  .time {
+    font-size: 88px;
+    font-size: clamp(64px, 35cqw, 216px);
+    font-weight: 700;
+    line-height: 0.84;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phase {
+    margin-top: clamp(14px, 2.4cqw, 22px);
+    font-size: clamp(21px, 4.4cqw, 30px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .task {
+    width: 100%;
+    max-width: 24em;
+    margin-top: 6px;
+    padding: 4px 0 6px;
+    border: 0;
+    border-bottom: 1px solid rgba(243, 241, 232, 0.28);
+    border-radius: 0;
+    background: transparent;
+    color: var(--on-field);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    transition: border-color 0.18s ease;
+  }
+  .task::placeholder { color: rgba(243, 241, 232, 0.66); opacity: 1; }
+  .task:hover { border-bottom-color: rgba(243, 241, 232, 0.6); }
+  .task:focus { outline: none; border-bottom-color: var(--yellow); }
+
+  .meta {
+    margin: 14px 0 0;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: rgba(243, 241, 232, 0.72);
+    min-height: 1.45em;
+  }
+
+  .field-foot { display: flex; flex-direction: column; gap: 20px; }
+
+  .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; }
+
+  .start {
+    padding: 15px 34px 16px;
+    border: 0;
+    background: var(--on-field);
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+  }
+  .start:hover { background: var(--yellow); }
+  .start:active { transform: translateY(2px); }
+  .start:disabled { opacity: 0.45; cursor: default; background: var(--on-field); }
+
+  .link {
+    padding: 5px 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    color: rgba(243, 241, 232, 0.82);
+    font-size: 14.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+  .link:hover:not(:disabled) { color: var(--on-field); border-bottom-color: rgba(243, 241, 232, 0.55); }
+  .link:disabled { opacity: 0.38; cursor: default; }
+
+  .bell {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    background: none;
+    border: 0;
+    color: rgba(243, 241, 232, 0.7);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+  .bell:hover { color: var(--on-field); }
+  .bell-sq {
+    width: 9px; height: 9px;
+    border: 1px solid currentColor;
+    display: block;
+  }
+  .bell[aria-pressed="true"] .bell-sq { background: var(--yellow); border-color: var(--yellow); }
+
+  .edge {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 6px;
+    background: var(--yellow);
+    transform-origin: left center;
+    will-change: transform;
+  }
+  body.is-running .edge { transition: transform 0.28s linear; }
+
+  /* ---------- the schedule sheet ---------- */
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    padding: clamp(26px, 3.4vw, 58px) clamp(24px, 4vw, 64px) clamp(22px, 2.4vw, 38px);
+  }
+  .sheet-inner {
+    width: 100%;
+    max-width: 616px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+  .sheet-head h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .date { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+  .summary {
+    margin: 8px 0 0;
+    max-width: 46ch;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+
+  .agenda {
+    list-style: none;
+    margin: clamp(20px, 3.4vh, 32px) 0 0;
+    padding: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 11px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    padding: 11px 0;
+    border-top: 1px solid var(--rule);
+    font-size: 16px;
+  }
+  .row .mark {
+    width: 10px; height: 10px;
+    border: 1px solid var(--ink-soft);
+    background: transparent;
+  }
+  .row .phase-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .dur {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-soft);
+  }
+
+  .row.is-past .mark { background: var(--ink); border-color: var(--ink); }
+  .row.is-past .phase-name { color: var(--ink-soft); }
+
+  .row.is-now .mark { background: var(--yellow); border-color: var(--ink); }
+  .row.is-now .phase-name { font-weight: 600; }
+  .row.is-now .dur { color: var(--ink); }
+  .row.is-now::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 2px;
+    bottom: 2px;
+    width: 3px;
+    background: var(--yellow);
+  }
+
+  .lengths {
+    margin-top: clamp(18px, 2.8vh, 28px);
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+  }
+  .lengths h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  .len {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .len:last-child { border-bottom: 0; }
+  .len-name { font-size: 14.5px; color: var(--ink); }
+  .stepper {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--rule);
+    background: rgba(255, 255, 255, 0.35);
+  }
+  .step {
+    width: 31px; height: 28px;
+    display: grid;
+    place-items: center;
+    background: none;
+    border: 0;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .step:hover:not(:disabled) { background: rgba(18, 24, 27, 0.07); }
+  .step:disabled { opacity: 0.32; cursor: default; }
+  .val {
+    display: block;
+    min-width: 66px;
+    text-align: center;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .sheet-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+  }
+  .newset {
+    padding: 3px 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--ink);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .newset:hover { border-bottom-color: transparent; color: var(--ink-soft); }
+  .hint { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
+  kbd {
+    font-family: var(--font);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border: 1px solid var(--rule);
+    color: var(--ink);
+  }
+
+  @media (max-width: 900px) {
+    .board { grid-template-columns: 1fr; }
+    .field {
+      min-height: 0;
+      padding: 22px 24px 30px;
+    }
+    .field-main { padding: 40px 0 44px; }
+    .sheet { padding: 30px 24px 36px; }
+    .sheet-inner { max-width: 560px; }
+    .hint { display: none; }
+  }
+
+  @media (max-width: 380px) {
+    .row { font-size: 15px; gap: 12px; }
+    .field-main { padding: 32px 0 36px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+    body.is-running .edge { transition: none; }
+  }
+</style>
+</head>
+<body data-phase="focus">
+<main class="board">
+  <section class="field" aria-label="Timer">
+    <div class="field-top">
+      <span class="wordmark">Pomodoro</span>
+      <span class="clock" aria-hidden="true"><time id="clock">14:20</time></span>
+    </div>
+
+    <div class="field-main">
+      <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+      <p class="phase" id="phase">Focus</p>
+      <input class="task" id="task" type="text" maxlength="54" autocomplete="off" spellcheck="false"
+             placeholder="What’s the work?" aria-label="What you are working on" />
+      <p class="meta" id="meta">25 minutes.</p>
+    </div>
+
+    <div class="field-foot">
+      <div class="controls">
+        <button class="start" type="button" id="start">Start</button>
+        <button class="link" type="button" id="reset" disabled>Reset</button>
+        <button class="link" type="button" id="skip">Skip</button>
+      </div>
+      <button class="bell" type="button" id="bell" aria-pressed="true">
+        <span class="bell-sq" aria-hidden="true"></span>Bell at the end
+      </button>
+    </div>
+
+    <div class="edge" id="edge" aria-hidden="true"></div>
+  </section>
+
+  <section class="sheet" aria-label="The set">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2>Your set</h2>
+        <span class="date" id="date">Thu 13 Dec</span>
+      </div>
+      <p class="summary" id="summary">Four focus sessions and three pauses.</p>
+
+      <ol class="agenda" id="agenda"></ol>
+
+      <div class="lengths">
+        <h3>Lengths</h3>
+        <div class="len">
+          <span class="len-name" id="lenFocus">Focus</span>
+          <div class="stepper" role="group" aria-labelledby="lenFocus">
+            <button class="step" type="button" id="minus-focus" aria-label="Focus: one minute less">−</button>
+            <output class="val" id="val-focus">25 min</output>
+            <button class="step" type="button" id="plus-focus" aria-label="Focus: one minute more">+</button>
+          </div>
+        </div>
+        <div class="len">
+          <span class="len-name" id="lenShort">Pause</span>
+          <div class="stepper" role="group" aria-labelledby="lenShort">
+            <button class="step" type="button" id="minus-short" aria-label="Pause: one minute less">−</button>
+            <output class="val" id="val-short">5 min</output>
+            <button class="step" type="button" id="plus-short" aria-label="Pause: one minute more">+</button>
+          </div>
+        </div>
+        <div class="len">
+          <span class="len-name" id="lenLong">Long pause</span>
+          <div class="stepper" role="group" aria-labelledby="lenLong">
+            <button class="step" type="button" id="minus-long" aria-label="Long pause: one minute less">−</button>
+            <output class="val" id="val-long">15 min</output>
+            <button class="step" type="button" id="plus-long" aria-label="Long pause: one minute more">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <button class="newset" type="button" id="newset">Start a new set</button>
+        <p class="hint"><kbd>Space</kbd> starts and pauses, <kbd>R</kbd> resets, <kbd>S</kbd> skips.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<p class="sr-only" id="announcer" role="status" aria-live="polite" aria-atomic="true"></p>
+
+<script>
+(() => {
+  "use strict";
+
+  const KEY = "pomodoro.set.v1";
+  const PLAN = ["focus", "short", "focus", "short", "focus", "short", "focus", "long"];
+  const LABEL = { focus: "Focus", short: "Pause", long: "Long pause" };
+
+  const $ = (id) => document.getElementById(id);
+  const timeEl = $("time");
+  const phaseEl = $("phase");
+  const taskEl = $("task");
+  const metaEl = $("meta");
+  const startBtn = $("start");
+  const resetBtn = $("reset");
+  const skipBtn = $("skip");
+  const bellBtn = $("bell");
+  const edgeEl = $("edge");
+  const agendaEl = $("agenda");
+  const summaryEl = $("summary");
+  const dateEl = $("date");
+  const clockEl = $("clock");
+  const announcer = $("announcer");
+
+  const clampMin = (n) => Math.min(90, Math.max(1, Math.round(Number(n) || 0)));
+  const today = () => new Date().toDateString();
+  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  const fmt = (ms) => {
+    const total = Math.ceil(Math.max(0, ms) / 1000);
+    return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
+  };
+  const at = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const hm = (mins) => {
+    if (mins < 60) return mins + " min";
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h + " h" + (m ? " " + m : "");
+  };
+
+  /* ---- schedule rows ---- */
+  const rows = PLAN.map((type, i) => {
+    const li = document.createElement("li");
+    li.className = "row";
+    li.innerHTML = '<span class="mark" aria-hidden="true"></span><span class="phase-name"></span><span class="dur"></span>';
+    li.querySelector(".phase-name").textContent = LABEL[type];
+    agendaEl.appendChild(li);
+    return li;
+  });
+
+  /* ---- saved state ---- */
+  function read() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const data = raw ? JSON.parse(raw) : null;
+      return data && typeof data === "object" ? data : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  const saved = read();
+  const savedDur = saved.durations && typeof saved.durations === "object" ? saved.durations : {};
+  const state = {
+    durations: {
+      focus: clampMin(savedDur.focus != null ? savedDur.focus : 25),
+      short: clampMin(savedDur.short != null ? savedDur.short : 5),
+      long: clampMin(savedDur.long != null ? savedDur.long : 15),
+    },
+    phase: saved.day === today() ? Math.min(PLAN.length - 1, Math.max(0, parseInt(saved.phase, 10) || 0)) : 0,
+    running: false,
+    remaining: 0,
+    endAt: 0,
+    sound: saved.sound !== false,
+    task: typeof saved.task === "string" ? saved.task.slice(0, 54) : "",
+  };
+
+  let tickId = null;
+  let metaOverride = "";
+  let metaUntil = 0;
+  let metaTimer = null;
+
+  const phaseType = () => PLAN[state.phase];
+  const phaseMs = () => state.durations[phaseType()] * 60000;
+  state.remaining = phaseMs();
+
+  function persist() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        durations: state.durations,
+        phase: state.phase,
+        day: today(),
+        sound: state.sound,
+        task: state.task,
+      }));
+    } catch (_) { /* storage is optional */ }
+  }
+
+  function announce(message) {
+    announcer.textContent = "";
+    window.setTimeout(() => { announcer.textContent = message; }, 60);
+  }
+
+  function setMeta(text, ms) {
+    metaOverride = text;
+    metaUntil = Date.now() + ms;
+    window.clearTimeout(metaTimer);
+    metaTimer = window.setTimeout(render, ms + 80);
+    render();
+  }
+
+  function metaText(full, rem) {
+    if (Date.now() < metaUntil) return metaOverride;
+    if (state.running) return "Ends at " + at(state.endAt);
+    if (rem < full - 1000) return "Paused. " + plural(Math.ceil(rem / 60000), "minute") + " left.";
+    return plural(state.durations[phaseType()], "minute") + ".";
+  }
+
+  function render() {
+    const full = phaseMs();
+    const rem = Math.min(full, Math.max(0, state.remaining));
+    const type = phaseType();
+
+    timeEl.textContent = fmt(rem);
+    phaseEl.textContent = LABEL[type];
+    metaEl.textContent = metaText(full, rem);
+    edgeEl.style.transform = "scaleX(" + (full ? rem / full : 0).toFixed(4) + ")";
+
+    const idle = rem >= full - 1;
+    startBtn.textContent = state.running ? "Pause" : idle ? "Start" : "Resume";
+    startBtn.disabled = rem <= 0;
+    resetBtn.disabled = !state.running && idle;
+
+    rows.forEach((row, i) => {
+      row.classList.toggle("is-past", i < state.phase);
+      row.classList.toggle("is-now", i === state.phase);
+      row.querySelector(".dur").textContent = state.durations[PLAN[i]] + " min";
+    });
+
+    for (const key of ["focus", "short", "long"]) {
+      $("val-" + key).textContent = state.durations[key] + " min";
+      $("minus-" + key).disabled = $("plus-" + key).disabled = state.running;
+    }
+
+    const total = 4 * state.durations.focus + 3 * state.durations.short + state.durations.long;
+    summaryEl.textContent = "Four focus sessions and three pauses. " + hm(total) + " in all.";
+
+    document.title = fmt(rem) + " " + LABEL[type] + " — Pomodoro";
+    document.body.dataset.phase = type;
+    document.body.classList.toggle("is-running", state.running);
+    bellBtn.setAttribute("aria-pressed", String(state.sound));
+  }
+
+  /* ---- clock in the corner ---- */
+  function paintClock() {
+    const now = at(Date.now());
+    if (clockEl.textContent !== now) clockEl.textContent = now;
+  }
+
+  /* ---- timer ---- */
+  function stopTicking() {
+    if (tickId !== null) {
+      window.clearInterval(tickId);
+      tickId = null;
+    }
+  }
+
+  function tick() {
+    state.remaining = Math.max(0, state.endAt - Date.now());
+    if (state.remaining <= 0) {
+      complete();
+      return;
+    }
+    render();
+  }
+
+  function start() {
+    if (state.running || state.remaining <= 0) return;
+    primeAudio();
+    state.running = true;
+    state.endAt = Date.now() + state.remaining;
+    stopTicking();
+    tickId = window.setInterval(tick, 250);
+    render();
+  }
+
+  function pause() {
+    if (!state.running) return;
+    state.remaining = Math.max(0, state.endAt - Date.now());
+    state.running = false;
+    stopTicking();
+    render();
+  }
+
+  function toggle() {
+    if (state.running) pause(); else start();
+  }
+
+  function reset() {
+    stopTicking();
+    state.running = false;
+    state.remaining = phaseMs();
+    render();
+  }
+
+  function newSet(message) {
+    stopTicking();
+    state.running = false;
+    state.phase = 0;
+    state.remaining = phaseMs();
+    persist();
+    render();
+    if (message) announce(message);
+  }
+
+  function advance(completed) {
+    stopTicking();
+    state.running = false;
+    const finished = phaseType();
+    if (state.phase === PLAN.length - 1) {
+      newSet(null);
+      setMeta(completed ? "Set complete. Next set ready." : "New set ready.", 9000);
+      announce(completed ? "Set complete. A new set is ready." : "New set. Focus ready.");
+      return;
+    }
+    state.phase += 1;
+    state.remaining = phaseMs();
+    persist();
+    render();
+    const next = phaseType();
+    if (!completed) {
+      announce("Skipped " + LABEL[finished] + ". " + LABEL[next] + " ready.");
+      return;
+    }
+    if (next === "short" || next === "long") {
+      start();
+      announce(LABEL[finished] + " finished. " + LABEL[next] + " started.");
+    } else {
+      announce(LABEL[finished] + " finished. " + LABEL[next] + " ready.");
+    }
+  }
+
+  function complete() {
+    stopTicking();
+    state.running = false;
+    state.remaining = 0;
+    if (state.sound) ring();
+    advance(true);
+  }
+
+  function skip() { advance(false); }
+
+  /* ---- settings ---- */
+  for (const key of ["focus", "short", "long"]) {
+    $("minus-" + key).addEventListener("click", () => adjust(key, -1));
+    $("plus-" + key).addEventListener("click", () => adjust(key, 1));
+  }
+
+  function adjust(key, delta) {
+    if (state.running) return;
+    const next = Math.min(90, Math.max(1, state.durations[key] + delta));
+    if (next === state.durations[key]) return;
+    state.durations[key] = next;
+    if (phaseType() === key) state.remaining = phaseMs();
+    persist();
+    render();
+  }
+
+  /* ---- controls ---- */
+  startBtn.addEventListener("click", toggle);
+  resetBtn.addEventListener("click", reset);
+  skipBtn.addEventListener("click", skip);
+  $("newset").addEventListener("click", () => newSet("New set. Focus ready."));
+
+  bellBtn.addEventListener("click", () => {
+    state.sound = !state.sound;
+    bellBtn.setAttribute("aria-pressed", String(state.sound));
+    persist();
+    render();
+    if (state.sound) {
+      primeAudio();
+      tone(880, 0, 0.5, 0.09);
+    }
+  });
+
+  let saveTimer = null;
+  taskEl.addEventListener("input", () => {
+    state.task = taskEl.value.slice(0, 54);
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(persist, 350);
+  });
+  taskEl.addEventListener("blur", persist);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, textarea, button, select, a")) return;
+    if (event.code === "Space" || event.key === " ") {
+      event.preventDefault();
+      toggle();
+    } else if (event.key === "r" || event.key === "R") {
+      reset();
+    } else if (event.key === "s" || event.key === "S") {
+      skip();
+    }
+  });
+
+  /* ---- chime ---- */
+  let audio = null;
+
+  function audioCtx() {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    if (!audio) audio = new Ctor();
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  }
+
+  function primeAudio() { audioCtx(); }
+
+  function tone(freq, delay, dur, peak) {
+    const ctx = audioCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(amp).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  function ring() {
+    tone(880, 0, 1.0, 0.13);
+    tone(1318.5, 0, 0.55, 0.045);
+    tone(659.25, 0.26, 1.1, 0.12);
+    tone(987.75, 0.26, 0.6, 0.04);
+  }
+
+  /* ---- boot ---- */
+  taskEl.value = state.task;
+  dateEl.textContent = new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  paintClock();
+  window.setInterval(paintClock, 1000);
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Secrets: never commit these
+.env
+
+# The Finder's view settings for each folder
+.DS_Store
+
+# Python: the project environment uv creates, and Python's caches
+.venv/
+__pycache__/
+
+# Node and Rust, if you port the example with the rewrite-in-language skill
+node_modules/
+target/

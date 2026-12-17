@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photography Portfolio | Minimalist Gallery</title>
+    <style>
+        /* CSS - The Design */
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #1a1a1a;
+            --accent-color: #777777;
+            --spacing: 20px;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        header {
+            padding: 60px var(--spacing);
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: var(--accent-color);
+            font-style: italic;
+        }
+
+        /* The Gallery Grid */
+        .gallery-container {
+            padding: var(--spacing);
+            column-count: 3; /* Creates the masonry look */
+            column-gap: 15px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .gallery-item {
+            margin-bottom: 15px;
+            overflow: hidden;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .gallery-item img {
+            width: 100%;
+            display: block;
+            height: auto;
+            transition: opacity 0.3s ease;
+        }
+
+        .gallery-item:hover img {
+            opacity: 0.8;
+        }
+
+        .gallery-item:hover {
+            transform: translateY(-5px);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 900px) {
+            .gallery-container { column-count: 2; }
+        }
+
+        @media (max-width: 600px) {
+            .gallery-container { column-count: 1; }
+            header h1 { font-size: 1.8rem; }
+        }
+
+        /* Contact Section */
+        .contact {
+            padding: 100px var(--spacing);
+            text-align: center;
+            background: #f9f9f9;
+            margin-top: 50px;
+        }
+
+        footer {
+            padding: 20px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: #999;
+        }
+
+        /* Simple Lightbox Interaction */
+        .lightbox {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .lightbox img {
+            max-width: 90%;
+            max-height: 90%;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>YOUR NAME</h1>
+        <p>Landscape & Portrait Photographer</p>
+    </header>
+
+    <div class="gallery-container">
+        <!-- Gallery Items -->
+        <!-- Replace the 'src' with your actual image links -->
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/10/800/1200" alt="Photo 1">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/26/800/600" alt="Photo 2">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/48/800/1000" alt="Photo 3">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/65/800/800" alt="Photo 4">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/76/800/1100" alt="Photo 5">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/91/800/600" alt="Photo 6">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/103/800/1100" alt="Photo 7">
+        </div>
+        <div class="gallery-item">
+            <img src="https://picsum.photos/id/104/800/800" alt="Photo 8">
+        </div>
+    </div>
+
+    <section class="contact">
+        <h2>Book a Session</h2>
+        <p>Interested in working together? Send me a message.</p>
+        <p>Email: hello@yourwebsite.com</p>
+    </section>
+
+    <footer>
+        &copy; 2023 Your Name Photography. All rights reserved.
+    </footer>
+
+    <!-- Lightbox for viewing images -->
+    <div class="lightbox" id="lightbox">
+        <img src="" alt="Full view">
+    </div>
+
+    <script>
+        // JavaScript - The Functionality
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = lightbox.querySelector('img');
+        const galleryItems = document.querySelectorAll('.gallery-item img');
+
+        // Open lightbox
+        galleryItems.forEach(img => {
+            img.onclick = function() {
+                lightbox.style.display = 'flex';
+                lightboxImg.src = this.src;
+            }
+        });
+
+        // Close lightbox
+        lightbox.onclick = function() {
+            lightbox.style.display = 'none';
+        }
+    </script>
+
+</body>
+</html>
+
