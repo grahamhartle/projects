@@ -48,6 +48,7 @@
     'precipitation_probability',
     'precipitation',
     'weather_code',
+    'is_day',
   ];
   const DAILY_FIELDS = [
     'weather_code',
@@ -379,6 +380,7 @@
         precipitationProbability: hourlySeries.precipitation_probability[index],
         precipitation: hourlySeries.precipitation[index],
         weatherCode: hourlySeries.weather_code[index],
+        isDay: Boolean(hourlySeries.is_day[index]),
       })),
       daily: payload.daily.time.slice(0, 7).map((date, index) => ({
         date,

@@ -29,6 +29,7 @@ function forecastFixture() {
       precipitation_probability: [10, 20, 35, 50],
       precipitation: [0, 0, 0.4, 0.8],
       weather_code: [2, 3, 61, 61],
+      is_day: [0, 0, 0, 0],
     },
     daily: {
       time: ['2026-12-22', '2026-12-23'],
@@ -319,6 +320,7 @@ test('builds trimmed, encoded geocoding and forecast URLs', () => {
     'precipitation_probability',
     'precipitation',
     'weather_code',
+    'is_day',
   ]) {
     assert.ok(hourly.includes(field), `hourly includes ${field}`);
   }
@@ -356,6 +358,7 @@ test('normalizes a valid forecast response to the app shape', () => {
       precipitationProbability: 10,
       precipitation: 0,
       weatherCode: 2,
+      isDay: false,
     },
     {
       time: '2026-12-22T20:00',
@@ -363,6 +366,7 @@ test('normalizes a valid forecast response to the app shape', () => {
       precipitationProbability: 20,
       precipitation: 0,
       weatherCode: 3,
+      isDay: false,
     },
     {
       time: '2026-12-22T21:00',
@@ -370,6 +374,7 @@ test('normalizes a valid forecast response to the app shape', () => {
       precipitationProbability: 35,
       precipitation: 0.4,
       weatherCode: 61,
+      isDay: false,
     },
     {
       time: '2026-12-23T00:00',
@@ -377,6 +382,7 @@ test('normalizes a valid forecast response to the app shape', () => {
       precipitationProbability: 50,
       precipitation: 0.8,
       weatherCode: 61,
+      isDay: false,
     },
   ]);
   assert.deepEqual(result.daily, [
@@ -422,6 +428,10 @@ test('rejects malformed forecast responses with a useful error', () => {
   const missingHourlyValues = forecastFixture();
   missingHourlyValues.hourly.temperature_2m.pop();
   assert.throws(() => core.normalizeForecast(missingHourlyValues), /Forecast data/);
+
+  const missingHourlyDaylight = forecastFixture();
+  delete missingHourlyDaylight.hourly.is_day;
+  assert.throws(() => core.normalizeForecast(missingHourlyDaylight), /Forecast data/);
 
   const nonNumericCurrent = forecastFixture();
   nonNumericCurrent.current.temperature_2m = 'warm';
