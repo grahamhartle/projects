@@ -448,6 +448,137 @@ test('rejects malformed forecast responses with a useful error', () => {
   assert.throws(() => core.normalizeForecast(null), /Forecast data/);
 });
 
+test('rejects impossible calendar dates, bad times and trailing timestamp text', () => {
+  const cases = [
+    ['impossible current date and time', (fixture) => {
+      fixture.current.time = '2026-13-40T25:99';
+    }],
+    ['impossible current calendar date', (fixture) => {
+      fixture.current.time = '2026-02-31T10:00';
+    }],
+    ['trailing current timestamp text', (fixture) => {
+      fixture.current.time = '2026-12-22T20:30garbage';
+    }],
+    ['invalid hourly hour', (fixture) => {
+      fixture.hourly.time[1] = '2026-12-22T24:00';
+    }],
+    ['invalid hourly minute', (fixture) => {
+      fixture.hourly.time[1] = '2026-12-22T20:60';
+    }],
+    ['unexpected hourly timezone suffix', (fixture) => {
+      fixture.hourly.time[1] = '2026-12-22T20:00Z';
+    }],
+    ['impossible daily date', (fixture) => {
+      fixture.daily.time[1] = '2026-02-30';
+    }],
+    ['trailing daily date text', (fixture) => {
+      fixture.daily.time[1] = '2026-12-23extra';
+    }],
+  ];
+
+  for (const [label, mutate] of cases) {
+    const fixture = forecastFixture();
+    mutate(fixture);
+    assert.throws(
+      () => core.normalizeForecast(fixture),
+      /Forecast data/,
+      label,
+    );
+  }
+});
+
+test('accepts valid timestamps with optional seconds and leap day dates', () => {
+  const fixture = forecastFixture();
+  fixture.current.time = '2028-02-29T20:30:15';
+  fixture.daily.time = ['2028-02-29', '2028-03-01'];
+  const result = core.normalizeForecast(fixture);
+  assert.equal(result.current.time, '2028-02-29T20:30:15');
+  assert.equal(core.dateHeading(result.current.time), 'Tuesday, February 29');
+});
+
+test('rejects physically implausible forecast values', () => {
+  const cases = [
+    ['humidity above 100', (fixture) => {
+      fixture.current.relative_humidity_2m = 101;
+    }],
+    ['negative humidity', (fixture) => {
+      fixture.current.relative_humidity_2m = -1;
+    }],
+    ['negative current precipitation', (fixture) => {
+      fixture.current.precipitation = -0.1;
+    }],
+    ['absurd current precipitation', (fixture) => {
+      fixture.current.precipitation = 1001;
+    }],
+    ['wind speed beyond range', (fixture) => {
+      fixture.current.wind_speed_10m = 501;
+    }],
+    ['wind direction beyond 360', (fixture) => {
+      fixture.current.wind_direction_10m = 361;
+    }],
+    ['negative wind direction', (fixture) => {
+      fixture.current.wind_direction_10m = -1;
+    }],
+    ['weather code outside WMO scale', (fixture) => {
+      fixture.current.weather_code = 100;
+    }],
+    ['fractional weather code', (fixture) => {
+      fixture.current.weather_code = 1.5;
+    }],
+    ['daylight flag other than 0 or 1', (fixture) => {
+      fixture.current.is_day = 2;
+    }],
+    ['absurd current temperature', (fixture) => {
+      fixture.current.temperature_2m = 80;
+    }],
+    ['absurd apparent temperature', (fixture) => {
+      fixture.current.apparent_temperature = -130;
+    }],
+    ['hourly probability above 100', (fixture) => {
+      fixture.hourly.precipitation_probability[1] = 101;
+    }],
+    ['negative hourly precipitation', (fixture) => {
+      fixture.hourly.precipitation[0] = -0.5;
+    }],
+    ['hourly daylight flag other than 0 or 1', (fixture) => {
+      fixture.hourly.is_day[0] = 3;
+    }],
+    ['absurd hourly temperature', (fixture) => {
+      fixture.hourly.temperature_2m[0] = -101;
+    }],
+    ['hourly weather code outside WMO scale', (fixture) => {
+      fixture.hourly.weather_code[0] = -1;
+    }],
+    ['daily probability above 100', (fixture) => {
+      fixture.daily.precipitation_probability_max[0] = 250;
+    }],
+    ['absurd daily high temperature', (fixture) => {
+      fixture.daily.temperature_2m_max[0] = 90;
+    }],
+    ['absurd daily low temperature', (fixture) => {
+      fixture.daily.temperature_2m_min[0] = -150;
+    }],
+  ];
+
+  for (const [label, mutate] of cases) {
+    const fixture = forecastFixture();
+    mutate(fixture);
+    assert.throws(
+      () => core.normalizeForecast(fixture),
+      /Forecast data/,
+      label,
+    );
+  }
+
+  const boundary = forecastFixture();
+  boundary.current.relative_humidity_2m = 100;
+  boundary.current.wind_speed_10m = 500;
+  boundary.current.wind_direction_10m = 360;
+  boundary.current.precipitation = 1000;
+  boundary.current.weather_code = 99;
+  assert.doesNotThrow(() => core.normalizeForecast(boundary));
+});
+
 test('keeps only the remaining hours of the current local day', () => {
   const hourly = core.normalizeForecast(forecastFixture()).hourly;
 

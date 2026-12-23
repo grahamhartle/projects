@@ -283,23 +283,118 @@
     return value !== null && typeof value === 'object' && !Array.isArray(value);
   }
 
+  function isValidDateParts(year, month, day) {
+    if (
+      !Number.isInteger(year) ||
+      !Number.isInteger(month) ||
+      !Number.isInteger(day) ||
+      year < 1 ||
+      month < 1 ||
+      month > 12 ||
+      day < 1
+    ) {
+      return false;
+    }
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [
+      31,
+      leap ? 29 : 28,
+      31,
+      30,
+      31,
+      30,
+      31,
+      31,
+      30,
+      31,
+      30,
+      31,
+    ];
+    return day <= daysInMonth[month - 1];
+  }
+
+  function parseIsoDate(value) {
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) {
+      return null;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (!isValidDateParts(year, month, day)) {
+      return null;
+    }
+    return { year, month, day };
+  }
+
+  function parseIsoDateTime(value) {
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const match =
+      /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+    if (!match) {
+      return null;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = match[6] === undefined ? 0 : Number(match[6]);
+    if (
+      !isValidDateParts(year, month, day) ||
+      hour > 23 ||
+      minute > 59 ||
+      second > 59
+    ) {
+      return null;
+    }
+    return { year, month, day, hour, minute, second };
+  }
+
   function isIsoDateTime(value) {
-    return (
-      typeof value === 'string' &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)
-    );
+    return parseIsoDateTime(value) !== null;
   }
 
   function isIsoDate(value) {
-    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+    return parseIsoDate(value) !== null;
   }
 
-  function numericSeries(series, length, label) {
+  function inRange(value, min, max) {
+    return Number.isFinite(value) && value >= min && value <= max;
+  }
+
+  const FIELD_VALIDATORS = {
+    temperature_2m: (value) => inRange(value, -100, 70),
+    relative_humidity_2m: (value) => inRange(value, 0, 100),
+    apparent_temperature: (value) => inRange(value, -120, 80),
+    is_day: (value) => value === 0 || value === 1,
+    precipitation: (value) => inRange(value, 0, 1000),
+    weather_code: (value) =>
+      Number.isInteger(value) && value >= 0 && value <= 99,
+    wind_speed_10m: (value) => inRange(value, 0, 500),
+    wind_direction_10m: (value) => inRange(value, 0, 360),
+    precipitation_probability: (value) => inRange(value, 0, 100),
+    temperature_2m_max: (value) => inRange(value, -100, 70),
+    temperature_2m_min: (value) => inRange(value, -100, 70),
+    precipitation_probability_max: (value) => inRange(value, 0, 100),
+  };
+
+  function isValidField(field, value) {
+    const validate = FIELD_VALIDATORS[field];
+    return Boolean(validate && validate(value));
+  }
+
+  function numericSeries(series, length, field) {
     if (!Array.isArray(series) || series.length !== length) {
       invalidForecast();
     }
     for (let index = 0; index < series.length; index += 1) {
-      if (!Number.isFinite(series[index])) {
+      if (!isValidField(field, series[index])) {
         invalidForecast();
       }
     }
@@ -316,7 +411,7 @@
       invalidForecast();
     }
     for (const field of CURRENT_FIELDS) {
-      if (!Number.isFinite(current[field])) {
+      if (!isValidField(field, current[field])) {
         invalidForecast();
       }
     }
@@ -418,23 +513,16 @@
   }
 
   function dateParts(dateString) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateString));
-    if (!match) {
+    let parts = parseIsoDate(dateString);
+    if (!parts && isIsoDateTime(dateString)) {
+      parts = parseIsoDate(dateString.slice(0, 10));
+    }
+    if (!parts) {
       return null;
     }
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const date = new Date(year, month - 1, day);
-    if (
-      Number.isNaN(date.getTime()) ||
-      date.getFullYear() !== year ||
-      date.getMonth() !== month - 1 ||
-      date.getDate() !== day
-    ) {
-      return null;
-    }
-    return { year, month, day, weekday: date.getDay() };
+    const date = new Date(0);
+    date.setUTCFullYear(parts.year, parts.month - 1, parts.day);
+    return { ...parts, weekday: date.getUTCDay() };
   }
 
   function dateHeading(iso) {

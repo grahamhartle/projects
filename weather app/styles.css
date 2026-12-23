@@ -30,9 +30,9 @@ body {
   --sky-bottom: #eef2e4;
   --orb: rgba(255, 226, 152, 0.78);
   --contour: rgba(11, 55, 78, 0.12);
-  --ink: #0e2b37;
-  --ink-soft: #2c4f5d;
-  --ink-faint: #486975;
+  --ink: #08212c;
+  --ink-soft: #0c2b38;
+  --ink-faint: #103340;
   --surface: rgba(250, 252, 247, 0.58);
   --surface-strong: rgba(252, 253, 248, 0.95);
   --line: rgba(14, 43, 55, 0.16);
@@ -42,7 +42,7 @@ body {
   --on-accent: #f8fbf6;
   --icon: #1d5778;
   --drop: #2b7da3;
-  --focus: #0c4d6b;
+  --focus: #062b3d;
   --range: linear-gradient(90deg, #5e9fbd, #f0bf66);
   --track: rgba(14, 43, 55, 0.1);
   --hover: rgba(24, 91, 126, 0.12);
@@ -75,9 +75,9 @@ body[data-theme="day-cloudy"] {
   --sky-bottom: #eceee3;
   --orb: rgba(255, 245, 220, 0.5);
   --contour: rgba(20, 42, 49, 0.09);
-  --ink: #142a31;
-  --ink-soft: #314b54;
-  --ink-faint: #4f6971;
+  --ink: #0a2027;
+  --ink-soft: #0f2932;
+  --ink-faint: #13323c;
   --surface: rgba(249, 251, 246, 0.6);
   --surface-strong: rgba(251, 252, 247, 0.95);
   --line: rgba(20, 42, 49, 0.16);
@@ -87,7 +87,7 @@ body[data-theme="day-cloudy"] {
   --on-accent: #f7faf5;
   --icon: #3b6473;
   --drop: #3f7d91;
-  --focus: #1a4655;
+  --focus: #0a2732;
   --range: linear-gradient(90deg, #6f9ba7, #e2ba74);
   --track: rgba(20, 42, 49, 0.1);
   --hover: rgba(49, 90, 104, 0.13);
@@ -188,9 +188,9 @@ body[data-theme="snow"] {
   --sky-bottom: #eef2ee;
   --orb: rgba(255, 255, 255, 0.55);
   --contour: rgba(21, 64, 86, 0.1);
-  --ink: #12303e;
-  --ink-soft: #31515f;
-  --ink-faint: #4c6976;
+  --ink: #0e2b38;
+  --ink-soft: #133948;
+  --ink-faint: #184253;
   --surface: rgba(248, 251, 250, 0.6);
   --surface-strong: rgba(251, 253, 251, 0.96);
   --line: rgba(18, 48, 62, 0.15);
@@ -200,7 +200,7 @@ body[data-theme="snow"] {
   --on-accent: #f7fbfc;
   --icon: #3b6f87;
   --drop: #4b8ca5;
-  --focus: #124b66;
+  --focus: #0d3445;
   --range: linear-gradient(90deg, #7ba7c2, #e4c88e);
   --track: rgba(18, 48, 62, 0.1);
   --hover: rgba(37, 92, 117, 0.12);
@@ -386,8 +386,10 @@ a {
 }
 
 .search-field:focus-within {
-  border-color: var(--line-strong);
-  box-shadow: 0 0 0 4px var(--accent-soft), 0 14px 38px -16px var(--shadow-color);
+  border-color: var(--focus);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 14px 38px -16px var(--shadow-color);
 }
 
 .search-icon {

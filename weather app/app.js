@@ -65,6 +65,7 @@
     todayRange: document.getElementById("today-range"),
     hourlyList: document.getElementById("hourly-list"),
     dailyList: document.getElementById("daily-list"),
+    dailyTitle: document.getElementById("daily-title"),
     updatedAt: document.getElementById("updated-at"),
     statusRegion: document.getElementById("status-region"),
   };
@@ -77,6 +78,7 @@
     activeIndex: -1,
     debounceTimer: null,
     geocodeRequest: null,
+    geocodeFromSubmit: false,
     geocodeSeq: 0,
     forecastRequest: null,
     forecastSeq: 0,
@@ -184,6 +186,11 @@
     return state.unit === "f" ? "Fahrenheit" : "Celsius";
   }
 
+  function accessibleTemperature(value, prefix) {
+    const reading = displayTemperature(value, state.unit).replace("°", "");
+    return `${prefix || ""}${reading} degrees ${unitName()}`;
+  }
+
   function updateUnitUI() {
     els.unitButtons.forEach((button) => {
       button.setAttribute(
@@ -204,7 +211,9 @@
     writeSavedState();
 
     if (state.forecast && state.place) {
+      const hourlyScroll = els.hourlyList.scrollLeft;
       renderWeather(state.place, state.forecast);
+      els.hourlyList.scrollLeft = hourlyScroll;
     }
     announce(`Units changed to degrees ${unitName()}.`);
   }
@@ -312,6 +321,7 @@
       state.geocodeRequest.abort();
       state.geocodeRequest = null;
     }
+    state.geocodeFromSubmit = false;
     state.geocodeSeq += 1;
     els.searchForm.classList.remove("is-searching");
   }
@@ -333,6 +343,7 @@
     const seq = state.geocodeSeq;
     const controller = new AbortController();
     state.geocodeRequest = controller;
+    state.geocodeFromSubmit = Boolean(fromSubmit);
     els.searchForm.classList.add("is-searching");
 
     fetchJson(buildGeocodeUrl(trimmed), controller.signal)
@@ -387,6 +398,7 @@
         if (seq === state.geocodeSeq) {
           els.searchForm.classList.remove("is-searching");
           state.geocodeRequest = null;
+          state.geocodeFromSubmit = false;
         }
       });
   }
@@ -491,6 +503,7 @@
       : `We couldn’t reach the weather service for ${place.name}. Check your connection and try again.`;
     document.title = "Forecast unavailable — Weatherglass";
     setView("error");
+    announce(els.errorMessage.textContent);
   }
 
   /* Rendering */
@@ -524,10 +537,20 @@
       ""
     )} degrees ${unitName()}`;
     els.currentCondition.textContent = info.label;
-    els.feelsLike.textContent = `Feels like ${displayTemperature(
+
+    const feelsVisible = document.createElement("span");
+    feelsVisible.setAttribute("aria-hidden", "true");
+    feelsVisible.textContent = `Feels like ${displayTemperature(
       current.apparentTemperature,
       state.unit
     )}`;
+    const feelsAccessible = document.createElement("span");
+    feelsAccessible.className = "sr-only";
+    feelsAccessible.textContent = accessibleTemperature(
+      current.apparentTemperature,
+      "Feels like "
+    );
+    els.feelsLike.replaceChildren(feelsVisible, feelsAccessible);
 
     els.windValue.textContent = displayWindSpeed(current.windSpeed, state.unit);
     els.windDirection.textContent = `From ${describeWind(
@@ -543,17 +566,35 @@
     if (today) {
       const highPart = document.createElement("span");
       highPart.className = "today-range-part";
-      highPart.textContent = `High ${displayTemperature(
+      const highVisible = document.createElement("span");
+      highVisible.setAttribute("aria-hidden", "true");
+      highVisible.textContent = `High ${displayTemperature(
         today.temperatureMax,
         state.unit
       )}`;
+      const highAccessible = document.createElement("span");
+      highAccessible.className = "sr-only";
+      highAccessible.textContent = accessibleTemperature(
+        today.temperatureMax,
+        "High "
+      );
+      highPart.append(highVisible, highAccessible);
 
       const lowPart = document.createElement("span");
       lowPart.className = "today-range-part";
-      lowPart.textContent = `low ${displayTemperature(
+      const lowVisible = document.createElement("span");
+      lowVisible.setAttribute("aria-hidden", "true");
+      lowVisible.textContent = `low ${displayTemperature(
         today.temperatureMin,
         state.unit
       )}`;
+      const lowAccessible = document.createElement("span");
+      lowAccessible.className = "sr-only";
+      lowAccessible.textContent = accessibleTemperature(
+        today.temperatureMin,
+        "low "
+      );
+      lowPart.append(lowVisible, lowAccessible);
 
       els.todayRange.replaceChildren(
         highPart,
@@ -609,7 +650,17 @@
 
       const temp = document.createElement("span");
       temp.className = "hour-temp";
-      temp.textContent = displayTemperature(hour.temperature, state.unit);
+      const tempVisible = document.createElement("span");
+      tempVisible.setAttribute("aria-hidden", "true");
+      tempVisible.textContent = displayTemperature(hour.temperature, state.unit);
+      const tempAccessible = document.createElement("span");
+      tempAccessible.className = "sr-only";
+      tempAccessible.textContent = accessibleTemperature(hour.temperature);
+      temp.append(tempVisible, tempAccessible);
+
+      const condition = document.createElement("span");
+      condition.className = "sr-only";
+      condition.textContent = info.label;
 
       const rain = document.createElement("span");
       rain.className = "hour-rain";
@@ -624,7 +675,7 @@
       rainLabel.textContent = " chance of precipitation";
 
       rain.append(rainValue, rainLabel);
-      item.append(time, iconWrap, temp, rain);
+      item.append(time, iconWrap, temp, condition, rain);
       fragment.append(item);
     });
 
@@ -638,6 +689,12 @@
 
     if (!days || days.length === 0) {
       return;
+    }
+
+    if (els.dailyTitle) {
+      els.dailyTitle.textContent = `Next ${days.length} ${
+        days.length === 1 ? "day" : "days"
+      }`;
     }
 
     const weekLow = Math.min(...days.map((day) => day.temperatureMin));
@@ -683,14 +740,16 @@
 
       const low = document.createElement("span");
       low.className = "day-low";
-
+      const lowVisible = document.createElement("span");
+      lowVisible.setAttribute("aria-hidden", "true");
+      lowVisible.textContent = `Low ${displayTemperature(
+        day.temperatureMin,
+        state.unit
+      )}`;
       const lowSr = document.createElement("span");
       lowSr.className = "sr-only";
-      lowSr.textContent = "Low ";
-      low.append(
-        lowSr,
-        displayTemperature(day.temperatureMin, state.unit)
-      );
+      lowSr.textContent = accessibleTemperature(day.temperatureMin, "Low ");
+      low.append(lowVisible, lowSr);
 
       const track = document.createElement("div");
       track.className = "range-track";
@@ -713,14 +772,16 @@
 
       const high = document.createElement("span");
       high.className = "day-high";
-
+      const highVisible = document.createElement("span");
+      highVisible.setAttribute("aria-hidden", "true");
+      highVisible.textContent = `High ${displayTemperature(
+        day.temperatureMax,
+        state.unit
+      )}`;
       const highSr = document.createElement("span");
       highSr.className = "sr-only";
-      highSr.textContent = "High ";
-      high.append(
-        highSr,
-        displayTemperature(day.temperatureMax, state.unit)
-      );
+      highSr.textContent = accessibleTemperature(day.temperatureMax, "High ");
+      high.append(highVisible, highSr);
 
       range.append(low, track, high);
 
@@ -803,15 +864,39 @@
         return;
       }
 
-      if (event.key === "Escape" && !els.suggestions.hidden) {
-        event.preventDefault();
-        hideSuggestions();
-        announce("Suggestions closed.");
-        return;
+      if (event.key === "Escape") {
+        const wasOpen = !els.suggestions.hidden;
+        const hadPending =
+          state.debounceTimer !== null || state.geocodeRequest !== null;
+        if (wasOpen || hadPending) {
+          event.preventDefault();
+          if (wasOpen) {
+            hideSuggestions();
+          }
+          cancelGeocode();
+          announce(wasOpen ? "Suggestions closed." : "Search cancelled.");
+          return;
+        }
       }
 
-      if (event.key === "Tab" && !els.suggestions.hidden) {
-        hideSuggestions();
+      if (event.key === "Tab") {
+        if (!els.suggestions.hidden) {
+          hideSuggestions();
+        }
+        if (!state.geocodeFromSubmit) {
+          cancelGeocode();
+        }
+      }
+    });
+
+    els.searchForm.addEventListener("focusout", (event) => {
+      const next = event.relatedTarget;
+      if (
+        next &&
+        !els.searchForm.contains(next) &&
+        !state.geocodeFromSubmit
+      ) {
+        cancelGeocode();
       }
     });
 
@@ -822,10 +907,10 @@
       if (!els.suggestions.hidden) {
         hideSuggestions();
       }
-      if (
-        state.debounceTimer !== null ||
-        els.searchForm.classList.contains("is-searching")
-      ) {
+      const typeaheadSearching =
+        els.searchForm.classList.contains("is-searching") &&
+        !state.geocodeFromSubmit;
+      if (state.debounceTimer !== null || typeaheadSearching) {
         cancelGeocode();
       }
     });
